@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="es-AR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#111827">
+<meta name="description" content="Un espacio para pensar, deducir y jugar. Accedé a tus juegos de lógica desde una sola aplicación.">
+<title>Ludoteca Lógica</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/svg+xml" href="icons/icon.svg">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="styles.css?v=1.0.0">
+<script type="module" src="app.js?v=1.0.0"></script>
+</head>
+<body>
+<a class="skip" href="#juegos">Ir a los juegos</a>
+<header class="site-header"><div class="brand"><img src="icons/icon.svg" alt="" width="42" height="42"><span>Ludoteca <strong>Lógica</strong></span></div><div class="header-actions"><span id="network" class="network" role="status"><span class="dot"></span><span id="network-label">Comprobando conexión</span></span><button id="install" class="button secondary" hidden>Instalar</button></div></header>
+<main id="juegos" class="layout">
+<section class="hero"><span class="eyebrow">TU ESPACIO DE ENTRENAMIENTO MENTAL</span><h1>Jugá. Pensá.<br><em>Volvé a intentarlo.</em></h1><p>Elegí un desafío y ejercitá la lógica a tu ritmo. Tus juegos, reunidos en un solo lugar.</p></section>
+<section aria-labelledby="catalog-title" class="catalog"><div class="section-head"><h2 id="catalog-title">Elegí tu próximo desafío</h2><span id="count" class="count"></span></div><div id="game-list" class="game-grid"></div><noscript><p>Activá JavaScript para ver el catálogo. También podés abrir <a href="../ElNumerito/">Numeritos</a> o <a href="../SudokuLab/">SudokuLab</a>.</p></noscript></section>
+<section class="info" aria-labelledby="offline-title"><div class="info-icon" aria-hidden="true">↗</div><div><h2 id="offline-title">Tu ludoteca, incluso sin internet</h2><p>El portal se guarda en tu dispositivo. Para jugar sin conexión, abrí cada juego al menos una vez con internet y esperá que termine de prepararse. El multijugador online de Numeritos necesita conexión.</p><p id="offline-status" role="status" class="muted">Preparando el portal para usarlo sin conexión…</p></div></section>
+</main>
+<footer><span>La curiosidad también se entrena.</span><span id="version">v1.0.0</span></footer>
+<aside id="update-notice" class="notice" aria-label="Actualización disponible" hidden><div><strong>Hay una actualización disponible.</strong><p>Elegí cuándo instalarla.</p></div><div class="notice-actions"><button id="update" class="button primary">Actualizar</button><button id="later" class="button secondary">Más tarde</button></div></aside>
+<dialog id="install-help"><h2>Instalar Ludoteca Lógica</h2><p>En Chrome o Edge, usá el menú del navegador y elegí Instalar aplicación o Añadir a pantalla de inicio. En Safari para iPhone o iPad, tocá Compartir y luego Añadir a pantalla de inicio.</p><form method="dialog"><button class="button primary">Entendido</button></form></dialog>
+<template id="game-template"><article class="game-card"><div class="game-art" aria-hidden="true"></div><div class="game-body"><p class="game-category"></p><h3></h3><p class="description"></p><div class="tags"></div><a class="play button" href="#">Jugar <span aria-hidden="true">↗</span></a></div></article></template>
+</body></html>
