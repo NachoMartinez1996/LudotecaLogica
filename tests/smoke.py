@@ -1,0 +1,75 @@
+"""Prueba el catálogo, la vista móvil, el arranque offline y una actualización real."""
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from functools import partial
+from threading import Thread
+import shutil
+import os
+from playwright.sync_api import sync_playwright
+
+source = Path(__file__).resolve().parent.parent
+class QuietHandler(SimpleHTTPRequestHandler):
+    def log_message(self, *args): pass
+
+with TemporaryDirectory() as tmp:
+    root = Path(tmp) / 'LudotecaLogica'
+    shutil.copytree(source, root)
+    server = ThreadingHTTPServer(('127.0.0.1', 0), partial(QuietHandler, directory=tmp))
+    Thread(target=server.serve_forever, daemon=True).start()
+    url = f'http://127.0.0.1:{server.server_port}/LudotecaLogica/'
+    try:
+        with sync_playwright() as p:
+            executable = os.environ.get('CHROMIUM_PATH') or shutil.which('chromium')
+            browser = p.chromium.launch(executable_path=executable, args=['--no-sandbox'])
+            context = browser.new_context(viewport={'width':1280,'height':900})
+            page = context.new_page()
+            errors=[]
+            page.on('pageerror',lambda e: errors.append(str(e)))
+            page.goto(url)
+            page.get_by_text('Portal preparado para abrirse sin conexión.').wait_for()
+            page.wait_for_function('Boolean(navigator.serviceWorker.controller)')
+            assert page.title()=='Ludoteca Lógica'
+            assert page.locator('.game-card').count()==2
+            assert page.get_by_role('link',name='Jugar a Numeritos').get_attribute('href')=='https://nachomartinez1996.github.io/ElNumerito/'
+            assert page.get_by_role('link',name='Jugar a SudokuLab').get_attribute('href')=='https://nachomartinez1996.github.io/SudokuLab/'
+            assert not page.locator('#update-notice').is_visible()
+            assert page.locator('#version').inner_text()=='v1.0.0'
+            print('OK catálogo, enlaces y versión inicial')
+            if os.environ.get('PREVIEW_PATH'): page.screenshot(path=os.environ['PREVIEW_PATH'],full_page=True)
+            page.set_viewport_size({'width':390,'height':844})
+            assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+            assert page.locator('.game-card').nth(1).bounding_box()['y']>page.locator('.game-card').nth(0).bounding_box()['y']
+            print('OK diseño móvil sin desplazamiento horizontal')
+            if os.environ.get('MOBILE_PREVIEW_PATH'): page.screenshot(path=os.environ['MOBILE_PREVIEW_PATH'],full_page=True)
+            context.set_offline(True)
+            page.reload()
+            page.get_by_text('Sin conexión',exact=True).wait_for()
+            assert page.locator('.game-card').count()==2
+            assert page.locator('#version').inner_text()=='v1.0.0'
+            print('OK portal y catálogo disponibles sin internet')
+            context.set_offline(False)
+            for name in ('index.html','app.js','sw.js'):
+                f=root/name; f.write_text(f.read_text().replace('1.0.0','1.0.1'))
+            page.evaluate("navigator.serviceWorker.getRegistration().then(r=>r.update())")
+            page.locator('#update-notice').wait_for(state='visible',timeout=15000)
+            assert page.locator('#version').inner_text()=='v1.0.0'
+            page.locator('#later').click()
+            assert not page.locator('#update-notice').is_visible()
+            assert page.locator('#version').inner_text()=='v1.0.0'
+            print('OK detecta actualización real y permite posponerla')
+            page.reload()
+            page.locator('#update-notice').wait_for(state='visible',timeout=15000)
+            page.locator('#update').click()
+            page.wait_for_function("document.querySelector('#version')?.textContent==='v1.0.1'",timeout=20000)
+            page.locator('.game-card').nth(1).wait_for()
+            assert not page.locator('#update-notice').is_visible()
+            context.set_offline(True)
+            page.reload()
+            assert page.locator('#version').inner_text()=='v1.0.1'
+            assert page.locator('.game-card').count()==2
+            assert not errors,errors
+            print('OK aplica actualización voluntaria y mantiene funcionamiento offline')
+            browser.close()
+    finally:
+        server.shutdown()
