@@ -5,3 +5,6 @@
 :root{--pwa-ctl-accent:#a5b4fc;--pwa-ctl-bg:#172238;--pwa-ctl-ink:#e7edf7;--pwa-ctl-line:#52647a;--pwa-ctl-on:#111c2b}
 :root[data-pwa-theme="light"]{--pwa-ctl-accent:#4859a0;--pwa-ctl-bg:#f7f9fd;--pwa-ctl-ink:#24334d;--pwa-ctl-line:#b9c8db;--pwa-ctl-on:#fff}
 .pwa-appearance{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px;margin:14px auto;font-size:.85rem;color:var(--pwa-ctl-ink);width:100%}.pwa-appearance>div{display:inline-flex;flex-wrap:wrap;justify-content:center;gap:3px}.pwa-appearance button{font:inherit;cursor:pointer;min-height:44px;padding:8px 12px;border:1px solid var(--pwa-ctl-line);border-radius:9px;background:var(--pwa-ctl-bg);color:var(--pwa-ctl-ink);box-shadow:none}.pwa-appearance button[aria-pressed="true"]{background:var(--pwa-ctl-accent);border-color:var(--pwa-ctl-accent);color:var(--pwa-ctl-on);font-weight:700}.pwa-appearance button:focus-visible{outline:2px solid var(--pwa-ctl-accent);outline-offset:2px}
+
+footer { flex-wrap: wrap; align-items: center; }
+footer button { max-width: 100%; min-height: 44px; overflow-wrap: anywhere; }
