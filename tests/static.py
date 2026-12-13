@@ -20,7 +20,8 @@ for target in re.findall(r"\$\('([^']+)'\)",app): assert target in ids, target
 assert "event.data?.type==='SKIP_WAITING'" in sw
 assert 'k.startsWith(PREFIX)' in sw
 assert 'req.url.startsWith(BASE)' in sw
-assert 'v1.0.0' in html and "PREFIX+'1.0.0'" in sw
+release=json.loads(re.search(r'\{"type":"PWA_RELEASE_NOTES"[^}]+\}',sw).group())
+assert 'Versión '+release['version'] in html and "PREFIX+'"+release['version']+"'" in sw
 for name in ['app.js','games.js','sw.js']:
     subprocess.run(['node','--input-type=module','--check'],input=(root/name).read_bytes(),check=True)
 print('OK manifest, recursos de caché, identificadores, ámbito, actualización y sintaxis JS')

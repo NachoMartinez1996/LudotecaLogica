@@ -6,9 +6,16 @@ from functools import partial
 from threading import Thread
 import shutil
 import os
+import re
+import json
 from playwright.sync_api import sync_playwright
 
 source = Path(__file__).resolve().parent.parent
+sw_source = (source/'sw.js').read_text()
+version = json.loads(re.search(r'\{"type":"PWA_RELEASE_NOTES"[^}]+\}',sw_source).group())['version']
+next_version = version + '.1'
+initial_label = 'Versión ' + version
+next_label = 'Versión ' + next_version
 class QuietHandler(SimpleHTTPRequestHandler):
     def log_message(self, *args): pass
 
@@ -34,7 +41,7 @@ with TemporaryDirectory() as tmp:
             assert page.get_by_role('link',name='Jugar a Numeritos').get_attribute('href')=='https://nachomartinez1996.github.io/ElNumerito/'
             assert page.get_by_role('link',name='Jugar a SudokuLab').get_attribute('href')=='https://nachomartinez1996.github.io/SudokuLab/'
             assert not page.locator('#update-notice').is_visible()
-            assert page.locator('#version').inner_text()=='v1.0.0'
+            assert page.locator('#version').inner_text()==initial_label
             print('OK catálogo, enlaces y versión inicial')
             if os.environ.get('PREVIEW_PATH'): page.screenshot(path=os.environ['PREVIEW_PATH'],full_page=True)
             page.set_viewport_size({'width':390,'height':844})
@@ -46,27 +53,29 @@ with TemporaryDirectory() as tmp:
             page.reload()
             page.get_by_text('Sin conexión',exact=True).wait_for()
             assert page.locator('.game-card').count()==2
-            assert page.locator('#version').inner_text()=='v1.0.0'
+            assert page.locator('#version').inner_text()==initial_label
             print('OK portal y catálogo disponibles sin internet')
             context.set_offline(False)
-            for name in ('index.html','app.js','sw.js'):
-                f=root/name; f.write_text(f.read_text().replace('1.0.0','1.0.1'))
+            f=root/'index.html'; f.write_text(f.read_text().replace(initial_label,next_label))
+            f=root/'sw.js'; f.write_text(f.read_text().replace("PREFIX+'"+version+"'", "PREFIX+'"+next_version+"'").replace('"version":"'+version+'"','"version":"'+next_version+'"').replace('"notes":"','"notes":"Prueba de novedades. ',1))
             page.evaluate("navigator.serviceWorker.getRegistration().then(r=>r.update())")
             page.locator('#update-notice').wait_for(state='visible',timeout=15000)
-            assert page.locator('#version').inner_text()=='v1.0.0'
+            assert page.locator('#version').inner_text()==initial_label
             page.locator('#later').click()
             assert not page.locator('#update-notice').is_visible()
-            assert page.locator('#version').inner_text()=='v1.0.0'
+            assert page.locator('#version').inner_text()==initial_label
             print('OK detecta actualización real y permite posponerla')
-            page.reload()
+            page.locator('#pwa-manual-check').click()
             page.locator('#update-notice').wait_for(state='visible',timeout=15000)
+            page.get_by_text('¿Qué trae esta actualización?',exact=True).click()
+            page.get_by_text('Prueba de novedades.',exact=False).wait_for()
             page.locator('#update').click()
-            page.wait_for_function("document.querySelector('#version')?.textContent==='v1.0.1'",timeout=20000)
+            page.wait_for_function("label => document.querySelector('#version')?.textContent===label",arg=next_label,timeout=20000)
             page.locator('.game-card').nth(1).wait_for()
             assert not page.locator('#update-notice').is_visible()
             context.set_offline(True)
             page.reload()
-            assert page.locator('#version').inner_text()=='v1.0.1'
+            assert page.locator('#version').inner_text()==next_label
             assert page.locator('.game-card').count()==2
             assert not errors,errors
             print('OK aplica actualización voluntaria y mantiene funcionamiento offline')
