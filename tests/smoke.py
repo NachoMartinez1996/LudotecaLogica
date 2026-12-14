@@ -13,7 +13,7 @@ from playwright.sync_api import sync_playwright
 source = Path(__file__).resolve().parent.parent
 sw_source = (source/'sw.js').read_text()
 version = json.loads(re.search(r'\{"type":"PWA_RELEASE_NOTES"[^}]+\}',sw_source).group())['version']
-next_version = version + '.1'
+next_version = version + '.3'
 initial_label = 'Versión ' + version
 next_label = 'Versión ' + next_version
 class QuietHandler(SimpleHTTPRequestHandler):
@@ -56,8 +56,14 @@ with TemporaryDirectory() as tmp:
             assert page.locator('#version').inner_text()==initial_label
             print('OK portal y catálogo disponibles sin internet')
             context.set_offline(False)
-            f=root/'index.html'; f.write_text(f.read_text().replace(initial_label,next_label))
-            f=root/'sw.js'; f.write_text(f.read_text().replace("PREFIX+'"+version+"'", "PREFIX+'"+next_version+"'").replace('"version":"'+version+'"','"version":"'+next_version+'"').replace('"notes":"','"notes":"Prueba de novedades. ',1))
+            initial_html=(root/'index.html').read_text()
+            initial_notes=json.loads(re.search(r'\{"type":"PWA_RELEASE_NOTES"[^}]+\}',sw_source).group())
+            def publish(v,entries):
+                notes={'type':'PWA_RELEASE_NOTES','version':v,'notes':entries[-1][1],'history':initial_notes['history']+entries}
+                (root/'index.html').write_text(initial_html.replace(initial_label,'Versión '+v).replace('name="pwa-version" content="'+version+'"','name="pwa-version" content="'+v+'"'))
+                (root/'sw.js').write_text(re.sub(r'\{"type":"PWA_RELEASE_NOTES"[^}]+\}',lambda _:json.dumps(notes,ensure_ascii=False,separators=(',',':')),sw_source.replace("PREFIX+'"+version+"'", "PREFIX+'"+v+"'")))
+                (root/'pwa-release.json').write_text(json.dumps({'version':v}))
+            publish(version+'.1',[[version+'.1','Prueba de novedades. B']])
             page.evaluate("navigator.serviceWorker.getRegistration().then(r=>r.update())")
             page.locator('#update-notice').wait_for(state='visible',timeout=15000)
             assert page.locator('#version').inner_text()==initial_label
@@ -65,10 +71,14 @@ with TemporaryDirectory() as tmp:
             assert not page.locator('#update-notice').is_visible()
             assert page.locator('#version').inner_text()==initial_label
             print('OK detecta actualización real y permite posponerla')
+            publish(next_version,[[version+'.1','Prueba de novedades. B'],[version+'.2','Prueba de novedades. C'],[next_version,'Prueba de novedades. D']])
             page.locator('#pwa-manual-check').click()
+            page.wait_for_function("document.querySelector('#pwa-manual-feedback').textContent==='Hay una actualización pendiente.'",timeout=30000)
             page.locator('#update-notice').wait_for(state='visible',timeout=15000)
             page.get_by_text('¿Qué trae esta actualización?',exact=True).click()
-            page.get_by_text('Prueba de novedades.',exact=False).wait_for()
+            page.get_by_text('Prueba de novedades. D',exact=False).wait_for()
+            assert 'Prueba de novedades. B' in page.locator('#update-notice').inner_text()
+            assert 'Prueba de novedades. C' in page.locator('#update-notice').inner_text()
             page.locator('#update').click()
             page.wait_for_function("label => document.querySelector('#version')?.textContent===label",arg=next_label,timeout=20000)
             page.locator('.game-card').nth(1).wait_for()
