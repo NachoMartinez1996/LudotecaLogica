@@ -8,6 +8,7 @@ import shutil
 import os
 import re
 import json
+import time
 from playwright.sync_api import sync_playwright
 
 source = Path(__file__).resolve().parent.parent
@@ -78,9 +79,15 @@ with TemporaryDirectory() as tmp:
             assert not page.locator('#update-notice').is_visible()
             assert page.locator('#version').inner_text()==initial_label
             print('OK detecta actualización real y permite posponerla')
+            # Evitar que dos publicaciones sintéticas compartan el Last-Modified de HTTP (segundos).
+            time.sleep(1.2)
             publish(next_version,[[version+'.1','Prueba de novedades. B'],[version+'.2','Prueba de novedades. C'],[next_version,'Prueba de novedades. D']])
             page.locator('#pwa-manual-check').click()
-            page.wait_for_function("document.querySelector('#pwa-manual-feedback').textContent==='Hay una actualización pendiente.'",timeout=30000)
+            try:
+                page.wait_for_function("document.querySelector('#pwa-manual-feedback').textContent==='Hay una actualización pendiente.'",timeout=30000)
+            except Exception:
+                print('Estado de comprobación:',page.locator('#pwa-manual-feedback').inner_text(),flush=True)
+                raise
             page.locator('#update-notice').wait_for(state='visible',timeout=15000)
             page.get_by_text('¿Qué trae esta actualización?',exact=True).click()
             page.get_by_text('Prueba de novedades. D',exact=False).wait_for()
