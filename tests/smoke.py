@@ -8,6 +8,7 @@ import shutil
 import os
 import re
 import json
+import time
 from playwright.sync_api import sync_playwright
 
 source = Path(__file__).resolve().parent.parent
@@ -34,7 +35,12 @@ with TemporaryDirectory() as tmp:
             errors=[]
             page.on('pageerror',lambda e: errors.append(str(e)))
             page.goto(url)
+            page.locator('#pwa-settings-open').click()
             page.get_by_text('Portal preparado para abrirse sin conexión.').wait_for()
+            assert page.locator('#pwa-settings-menu .pwa-appearance').is_visible()
+            page.locator('#pwa-settings-close').click()
+            assert page.locator('#pwa-settings-open').evaluate('e=>document.activeElement===e')
+            for selector in ('#version','#pwa-share-open','#pwa-manual-check','#pwa-settings-open'): assert page.locator('#pwa-dock '+selector).is_visible()
             page.wait_for_function('Boolean(navigator.serviceWorker.controller)')
             assert page.title()=='Ludoteca Lógica'
             assert page.locator('.game-card').count()==2
@@ -46,6 +52,8 @@ with TemporaryDirectory() as tmp:
             if os.environ.get('PREVIEW_PATH'): page.screenshot(path=os.environ['PREVIEW_PATH'],full_page=True)
             page.set_viewport_size({'width':390,'height':844})
             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+            assert page.locator('#pwa-dock').evaluate("e=>getComputedStyle(e).position==='fixed' && Math.abs(e.getBoundingClientRect().bottom-innerHeight)<1")
+            assert page.locator('#pwa-dock').evaluate("e=>parseFloat(getComputedStyle(document.body).paddingBottom)>=e.getBoundingClientRect().height-1")
             assert page.locator('.game-card').nth(1).bounding_box()['y']>page.locator('.game-card').nth(0).bounding_box()['y']
             print('OK diseño móvil sin desplazamiento horizontal')
             if os.environ.get('MOBILE_PREVIEW_PATH'): page.screenshot(path=os.environ['MOBILE_PREVIEW_PATH'],full_page=True)
@@ -71,9 +79,15 @@ with TemporaryDirectory() as tmp:
             assert not page.locator('#update-notice').is_visible()
             assert page.locator('#version').inner_text()==initial_label
             print('OK detecta actualización real y permite posponerla')
+            # Evitar que dos publicaciones sintéticas compartan el Last-Modified de HTTP (segundos).
+            time.sleep(1.2)
             publish(next_version,[[version+'.1','Prueba de novedades. B'],[version+'.2','Prueba de novedades. C'],[next_version,'Prueba de novedades. D']])
             page.locator('#pwa-manual-check').click()
-            page.wait_for_function("document.querySelector('#pwa-manual-feedback').textContent==='Hay una actualización pendiente.'",timeout=30000)
+            try:
+                page.wait_for_function("document.querySelector('#pwa-manual-feedback').textContent==='Hay una actualización pendiente.'",timeout=30000)
+            except Exception:
+                print('Estado de comprobación:',page.locator('#pwa-manual-feedback').inner_text(),flush=True)
+                raise
             page.locator('#update-notice').wait_for(state='visible',timeout=15000)
             page.get_by_text('¿Qué trae esta actualización?',exact=True).click()
             page.get_by_text('Prueba de novedades. D',exact=False).wait_for()
