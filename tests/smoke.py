@@ -34,7 +34,12 @@ with TemporaryDirectory() as tmp:
             errors=[]
             page.on('pageerror',lambda e: errors.append(str(e)))
             page.goto(url)
+            page.locator('#pwa-settings-open').click()
             page.get_by_text('Portal preparado para abrirse sin conexión.').wait_for()
+            assert page.locator('#pwa-settings-menu .pwa-appearance').is_visible()
+            page.locator('#pwa-settings-close').click()
+            assert page.locator('#pwa-settings-open').evaluate('e=>document.activeElement===e')
+            for selector in ('#version','#pwa-share-open','#pwa-manual-check','#pwa-settings-open'): assert page.locator('#pwa-dock '+selector).is_visible()
             page.wait_for_function('Boolean(navigator.serviceWorker.controller)')
             assert page.title()=='Ludoteca Lógica'
             assert page.locator('.game-card').count()==2
@@ -46,6 +51,8 @@ with TemporaryDirectory() as tmp:
             if os.environ.get('PREVIEW_PATH'): page.screenshot(path=os.environ['PREVIEW_PATH'],full_page=True)
             page.set_viewport_size({'width':390,'height':844})
             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+            assert page.locator('#pwa-dock').evaluate("e=>getComputedStyle(e).position==='fixed' && Math.abs(e.getBoundingClientRect().bottom-innerHeight)<1")
+            assert page.locator('#pwa-dock').evaluate("e=>parseFloat(getComputedStyle(document.body).paddingBottom)>=e.getBoundingClientRect().height-1")
             assert page.locator('.game-card').nth(1).bounding_box()['y']>page.locator('.game-card').nth(0).bounding_box()['y']
             print('OK diseño móvil sin desplazamiento horizontal')
             if os.environ.get('MOBILE_PREVIEW_PATH'): page.screenshot(path=os.environ['MOBILE_PREVIEW_PATH'],full_page=True)
